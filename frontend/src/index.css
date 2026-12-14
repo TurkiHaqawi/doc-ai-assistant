@@ -1,0 +1,97 @@
+@import "tailwindcss";
+/* Fonts are bundled, never fetched from a CDN: a privacy-first app should not
+   tell a third party when it is opened. Plex Arabic covers Arabic glyphs. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter-tight";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
+
+/* Design tokens. One deep green brand field, white working surfaces, a lime-white
+   highlight for evidence, coral for trouble. light-dark() follows the OS theme. */
+@theme {
+  --font-sans: "Inter Variable", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Tight Variable", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-canvas: light-dark(#ffffff, #0b1210);
+  --color-surface: light-dark(#ffffff, #101a17);
+  --color-subtle: light-dark(#f3f6f4, #15211e);
+  --color-line: light-dark(#e1e7e4, #22312d);
+  --color-line-strong: light-dark(#c6d1cc, #33453f);
+  --color-ink: light-dark(#0d1714, #e6eeeb);
+  --color-ink-2: light-dark(#43524c, #a7b6b0);
+  --color-ink-3: light-dark(#6c7b75, #7f8f89);
+
+  /* brand: the deep green field (sidebar, primary actions) */
+  --color-brand: light-dark(#00463c, #0d5a4d);
+  --color-brand-hover: light-dark(#00594c, #136b5c);
+  --color-brand-ink: light-dark(#00594c, #86d2bd); /* green text on light surfaces */
+  --color-on-brand: #ffffff;
+  --color-lime: #e6f5c8;
+  --color-lime-ink: #1f3b00;
+
+  /* evidence highlight (cited lines) */
+  --color-hl: light-dark(#e6f5c8, #26391a);
+  --color-hl-ink: light-dark(#1f3300, #d9efb8);
+
+  /* states: always shown with an icon + words, never colour alone */
+  --color-ok: light-dark(#0a6b4e, #6fd0a6);
+  --color-ok-bg: light-dark(#e3f3eb, #11291f);
+  --color-warn: light-dark(#8a5700, #e3b45a);
+  --color-warn-bg: light-dark(#fbf1d9, #2c2414);
+  --color-bad: light-dark(#bf3a26, #ff8a77);
+  --color-bad-bg: light-dark(#fdeae6, #2e1a16);
+  --color-coral: #ff6f59;
+  --color-info: light-dark(#1f5f8b, #8cc3ea);
+  --color-info-bg: light-dark(#e6f0f8, #13232f);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 15px;
+    line-height: 1.55;
+    font-feature-settings: "cv11", "ss01";
+    overflow-x: clip;
+  }
+  * {
+    min-width: 0;
+  }
+  ::selection {
+    background: var(--color-lime);
+    color: var(--color-lime-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-ink);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  /* Arabic reads better slightly larger and looser. */
+  :lang(ar),
+  [dir="rtl"] {
+    line-height: 1.75;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}

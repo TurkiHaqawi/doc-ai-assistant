@@ -1,0 +1,65 @@
+[project]
+name = "docai"
+version = "0.1.0"
+description = "Document AI Assistant: layout-aware parsing, hybrid retrieval, grounded generation"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic-settings>=2.4",
+    # Keep the client's major.minor in lockstep with the server image (qdrant/qdrant:v1.20.x).
+    "qdrant-client>=1.20,<1.21",
+    # Layout-aware parsing (PDF/DOCX/PPTX/images) + EasyOCR for Arabic/English OCR.
+    "docling[easyocr]>=2.157,<3",
+    "python-multipart>=0.0.9", # FastAPI file uploads
+    # Declared directly (not just via docling) so [tool.uv.sources] below applies:
+    # uv sources only redirect DIRECT dependencies.
+    "torch>=2.6",
+    "torchvision>=0.21",
+    # Answer generation (milestone 6). 1.x is built on httpx2.
+    "anthropic>=1,<2",
+]
+
+[project.scripts]
+# Installed onto PATH inside the container.
+docai-check-qdrant = "docai.cli.check_qdrant:main"
+docai-parse = "docai.cli.parse:main"
+docai-worker = "docai.worker.main:main"
+docai-chunk-eval = "docai.cli.chunk_eval:main"
+docai-retrieval-eval = "docai.cli.retrieval_eval:main"
+docai-answer-eval = "docai.cli.answer_eval:main"
+
+# PyTorch (pulled in by Docling) defaults to CUDA builds on Linux: gigabytes of GPU
+# libraries we can't use (Docker on macOS has no GPU access). Force the CPU-only wheels.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+torchvision = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/docai"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

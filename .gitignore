@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Secrets
+.env
+
+# Documents & derived data (keep the folders, not the contents)
+data/raw/*
+data/processed/*
+# Eval questions quote real document contents (amounts, account numbers)
+data/eval/*
+# Log of what was sent to the cloud LLM: contains the questions asked
+data/audit/*
+!data/**/.gitkeep
+
+# OS / editor
+.DS_Store
+.idea/
+
+# Personal study notes and roadmap: kept local, not published
+docs/

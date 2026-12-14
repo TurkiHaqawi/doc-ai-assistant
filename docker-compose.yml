@@ -1,0 +1,98 @@
+name: docai
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.3 # pinned; keep qdrant-client at the same major.minor
+    ports:
+      - "6333:6333" # REST + dashboard (http://localhost:6333/dashboard)
+      - "6334:6334" # gRPC
+    volumes:
+      # Named volume, not a bind mount: faster on macOS and avoids host
+      # filesystem quirks. Survives `docker compose down` (but not `down -v`).
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      # Overrides .env: inside the Compose network, Qdrant is reached by its
+      # service name. "localhost" here would mean the api container itself.
+      DOCAI_QDRANT_URL: http://qdrant:6333
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount ONLY the code we edit. Mounting ./backend:/app would hide the
+      # /app/.venv that was built into the image.
+      - ./backend/src:/app/src
+      - ./backend/tests:/app/tests
+      - ./data:/app/data
+      # Shared model cache. At query time the API loads e5 (embed the question) and
+      # the cross-encoder reranker: ~1.05 GB anon + ~0.8 GB of mapped weights.
+      - model_cache:/models
+    # Start order only - NOT readiness. The API must tolerate Qdrant being
+    # unavailable (that's what /api/health's 503 is for).
+    depends_on:
+      - qdrant
+
+  # Offline ingestion: picks queued documents and runs Docling on them.
+  # Same image as `api`, different process. Keeping it separate means the API
+  # never loads ML models (fast reloads, low memory) and a slow 50-page parse
+  # can never block an HTTP request.
+  worker:
+    build: ./backend
+    env_file: .env
+    environment:
+      DOCAI_QDRANT_URL: http://qdrant:6333
+    # watchfiles restarts the worker when Python code changes (like uvicorn --reload).
+    command: ["watchfiles", "--filter", "python", "docai.worker.main.main", "/app/src"]
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/tests:/app/tests
+      - ./data:/app/data
+      # Model weights (~hundreds of MB) downloaded once, reused across rebuilds.
+      - model_cache:/models
+    depends_on:
+      - qdrant
+
+  web:
+    build: ./frontend
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      # Anonymous volume "punches a hole" in the bind mount above, so the
+      # container keeps its own Linux node_modules instead of the host's macOS one.
+      - /app/node_modules
+    depends_on:
+      - api
+
+  # Local LLM for documents that may not leave the machine (milestone 6, option C).
+  # In Docker because native Ollama needs macOS 14+; the price is CPU-only inference
+  # (no Metal GPU inside the Linux VM). Pull the model once:
+  #   docker compose exec ollama ollama pull qwen2.5:1.5b
+  ollama:
+    image: ollama/ollama:0.40.21 # pinned
+    environment:
+      OLLAMA_KEEP_ALIVE: 5m # unload the model (free ~1.3 GB) after 5 idle minutes
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1" # one answer at a time: parallel slots multiply KV memory
+      OLLAMA_CONTEXT_LENGTH: "4096"
+      # Ollama can also proxy "cloud" models to ollama.com. This service exists so
+      # that private text never leaves the machine: switch that off explicitly.
+      OLLAMA_NO_CLOUD: "1"
+    ports:
+      - "127.0.0.1:11434:11434" # host-only, for `curl` debugging; never on the LAN
+    volumes:
+      - ollama_models:/root/.ollama
+    # Shares the Docker VM (3.84 GB) with api + worker. Capping it means an
+    # out-of-memory event kills the LLM, not the API or a parse in progress.
+    mem_limit: 2g
+    restart: unless-stopped
+
+volumes:
+  qdrant_storage:
+  model_cache:
+  ollama_models:
